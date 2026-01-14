@@ -39,7 +39,7 @@ async function bootstrap() {
     SwaggerModule.setup(swaggerConfig.path, app, document);
   }
 
-  const port = configService.get<number>('PORT') || 3000;
+  const port = configService.get<number>('PORT') || 4000;
   await app.listen(port);
 }
 bootstrap();
