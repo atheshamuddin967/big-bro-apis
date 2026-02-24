@@ -40,6 +40,12 @@ async function bootstrap() {
   }
 
   const port = configService.get<number>('PORT') || 4000;
-  await app.listen(port);
+  await app.listen(port, () => {
+    console.log(`Server is running on port ${port}`);
+    // swagger docs available at http://localhost:${port}${swaggerConfig?.path || '/api-docs'}
+    console.log(
+      `Swagger docs available at http://localhost:${port}/${swaggerConfig?.path || '/api-docs'}`,
+    );
+  });
 }
 bootstrap();

@@ -13,19 +13,26 @@ export class AuthService {
 
   async validateToken(token: string): Promise<any> {
     try {
+      const secret = this.configService.get<string>('SUPABASE_JWT_SECRET');
+
+      console.log('Validating token with secret:', secret);
       const payload = this.jwtService.verify(token, {
-        secret: this.configService.get<string>('SUPABASE_JWT_SECRET'),
+        secret: secret,
       });
 
       // Extract user info from Supabase token
       const email = payload.email;
+
       if (!email) {
         throw new UnauthorizedException('Invalid token: missing email');
       }
 
       // Find or create user in database
       const user = await this.usersService.findOrCreateByEmail(email, {
-        fullName: payload.user_metadata?.full_name || payload.user_metadata?.name || email.split('@')[0],
+        fullName:
+          payload.user_metadata?.full_name ||
+          payload.user_metadata?.name ||
+          email.split('@')[0],
         role: payload.app_metadata?.role || 'USER',
       });
 
