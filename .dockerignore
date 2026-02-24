@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+*.env.*
+yarn.lock
+.git
+.gitignore
+*.md
+coverage
+test
+generate-jwt.js
+tmpclaude-*

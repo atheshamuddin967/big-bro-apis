@@ -84,7 +84,7 @@ model SavedAddress {
   label     AddressLabel @default(OTHER)
   latitude  Float?
   longitude Float?
-  
+
   userId    String
   user      User         @relation(fields: [userId], references: [id])
 }
@@ -96,10 +96,10 @@ model PaymentMethod {
   brand     String?  // e.g. "Visa", "Mastercard"
   token     String   // Payment gateway token
   expiry    String?  // MM/YY
-  
+
   userId    String
   user      User     @relation(fields: [userId], references: [id])
-  
+
   createdAt DateTime @default(now())
 }
 
@@ -109,10 +109,10 @@ model Notification {
   body      String
   isRead    Boolean  @default(false)
   type      String?  // e.g. "BOOKING_UPDATE", "PROMO"
-  
+
   userId    String
   user      User     @relation(fields: [userId], references: [id])
-  
+
   createdAt DateTime @default(now())
 }
 
@@ -121,10 +121,10 @@ model WalletTransaction {
   amount      Float
   type        TransactionType
   description String?
-  
+
   userId      String
   user        User            @relation(fields: [userId], references: [id])
-  
+
   bookingId   String?
   booking     Booking?        @relation(fields: [bookingId], references: [id])
 
@@ -141,7 +141,7 @@ model Company {
   description        String?
   rating             Float    @default(0.0)
   reviewCount        Int      @default(0)
-  
+
   userId             String   @unique // Link to the User account managing this company
   user               User     @relation(fields: [userId], references: [id])
 
@@ -161,10 +161,10 @@ model GuardTier {
   name        String   // e.g. "Standard", "Armed", "VIP"
   hourlyRate  Float
   description String?
-  
+
   companyId   String
   company     Company  @relation(fields: [companyId], references: [id])
-  
+
   bookings    Booking[]
 }
 
@@ -176,7 +176,7 @@ model Guard {
   cnic        String?  // "CNIC/ID"
   imageUrl    String?
   isAvailable Boolean  @default(true)
-  
+
   companyId   String
   company     Company  @relation(fields: [companyId], references: [id])
 
@@ -184,7 +184,7 @@ model Guard {
   // For simplicity here, we assume a guard can be assigned to bookings via a relation or join table logic.
   // Prisma doesn't support implicit M-N with extra fields easily, so usually a join model is better if we need to track assignment details.
   assignedBookings BookingGuard[]
-  
+
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -195,12 +195,12 @@ model Vehicle {
   imageUrl    String?
   hourlyRate  Float    // e.g., $35/hour
   description String?
-  
+
   companyId   String
   company     Company  @relation(fields: [companyId], references: [id])
 
   bookings    Booking[]
-  
+
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -208,7 +208,7 @@ model Vehicle {
 model Booking {
   id              String          @id @default(uuid())
   serviceCategory ServiceCategory @default(ESCORT)
-  
+
   // Location
   pickupLocation  String
   dropoffLocation String?         // Optional for Home Security
@@ -219,14 +219,14 @@ model Booking {
 
   // Schedule
   scheduledDate   DateTime
-  scheduledTime   DateTime      
+  scheduledTime   DateTime
   durationHours   Int
-  
+
   // Requirements
   guardCount      Int
   guardTierId     String?
   guardTier       GuardTier?    @relation(fields: [guardTierId], references: [id])
-  
+
   vehicleId       String?
   vehicle         Vehicle?      @relation(fields: [vehicleId], references: [id])
 
@@ -237,22 +237,22 @@ model Booking {
   tax             Float
   serviceFee      Float
   totalAmount     Float
-  
+
   status          BookingStatus @default(PENDING)
 
   // Relations
   userId          String
   user            User          @relation(fields: [userId], references: [id])
-  
+
   companyId       String
   company         Company       @relation(fields: [companyId], references: [id])
-  
+
   // Specific guards assigned
   assignedGuards  BookingGuard[]
-  
+
   payment         Payment?
   review          Review?
-  messages        Message[]     
+  messages        Message[]
   transactions    WalletTransaction[]
 
   createdAt       DateTime      @default(now())
@@ -277,7 +277,7 @@ model Payment {
   method        String?       // "Credit Card", "Wallet"
   paymentMethodId String?     // Link to stored PaymentMethod
   transactionId String?       // Gateway ID
-  
+
   bookingId     String        @unique
   booking       Booking       @relation(fields: [bookingId], references: [id])
 
@@ -288,13 +288,13 @@ model Review {
   id        String   @id @default(uuid())
   rating    Int      // 1-5 stars
   comment   String?
-  
+
   userId    String
   user      User     @relation(fields: [userId], references: [id])
-  
+
   companyId String
   company   Company  @relation(fields: [companyId], references: [id])
-  
+
   bookingId String   @unique
   booking   Booking  @relation(fields: [bookingId], references: [id])
 
