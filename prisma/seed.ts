@@ -37,7 +37,8 @@ async function main() {
       address: 'Plot 15, Adetokunbo Ademola Street, Victoria Island, Lagos',
       phone: '+234 801 234 5678',
       regNum: 'RC-1234567',
-      description: 'Lagos premier security firm specializing in VIP protection and home security across the Island and Lekki axis.',
+      description:
+        'Lagos premier security firm specializing in VIP protection and home security across the Island and Lekki axis.',
     },
     {
       email: 'ops@abuja-elite.com.ng',
@@ -45,7 +46,8 @@ async function main() {
       address: 'Suite 202, Maitama Plaza, Maitama, Abuja FCT',
       phone: '+234 703 456 7890',
       regNum: 'RC-7654321',
-      description: 'State-of-the-art security services in the capital. Trusted by executives and diplomats.',
+      description:
+        'State-of-the-art security services in the capital. Trusted by executives and diplomats.',
     },
     {
       email: 'service@ph-defense.com.ng',
@@ -53,7 +55,8 @@ async function main() {
       address: '10 Trans-Amadi Layout, Port Harcourt, Rivers State',
       phone: '+234 902 987 6543',
       regNum: 'RC-9988776',
-      description: 'Specialized escort services for high-risk zones and industrial security in the south-south region.',
+      description:
+        'Specialized escort services for high-risk zones and industrial security in the south-south region.',
     },
   ];
 
@@ -89,9 +92,21 @@ async function main() {
   // 4. CREATE GUARD TIERS FOR EACH COMPANY
   for (const company of companies) {
     const tiers = [
-      { name: 'Standard', rate: 1500, desc: 'Unarmed, basic patrol and monitoring.' },
-      { name: 'Armed Response', rate: 3500, desc: 'Trained armed personnel for high-security needs.' },
-      { name: 'VIP Close Protection', rate: 7500, desc: 'Elite bodyguards with advanced tactical training.' },
+      {
+        name: 'Standard',
+        rate: 1500,
+        desc: 'Unarmed, basic patrol and monitoring.',
+      },
+      {
+        name: 'Armed Response',
+        rate: 3500,
+        desc: 'Trained armed personnel for high-security needs.',
+      },
+      {
+        name: 'VIP Close Protection',
+        rate: 7500,
+        desc: 'Elite bodyguards with advanced tactical training.',
+      },
     ];
 
     for (const tier of tiers) {
@@ -109,10 +124,22 @@ async function main() {
 
   // 5. CREATE GUARDS
   const guardNames = [
-    'Chukwudi Okafor', 'Obinna Nwosu', 'Emeka Anyaoku', 'Uche Nwachukwu',
-    'Ibrahim Musa', 'Ahmed Bello', 'Mustapha Gwadabe', 'Sani Abacha (Demo)',
-    'Olumide Adekunle', 'Babatunde Fashola (Demo)', 'Adebayo Shittu', 'Kayode Fayemi',
-    'Precious Peters', 'Gift Onyeka', 'Blessing Udoh', 'Mary James',
+    'Chukwudi Okafor',
+    'Obinna Nwosu',
+    'Emeka Anyaoku',
+    'Uche Nwachukwu',
+    'Ibrahim Musa',
+    'Ahmed Bello',
+    'Mustapha Gwadabe',
+    'Sani Abacha (Demo)',
+    'Olumide Adekunle',
+    'Babatunde Fashola (Demo)',
+    'Adebayo Shittu',
+    'Kayode Fayemi',
+    'Precious Peters',
+    'Gift Onyeka',
+    'Blessing Udoh',
+    'Mary James',
   ];
 
   for (let i = 0; i < guardNames.length; i++) {
@@ -132,9 +159,21 @@ async function main() {
 
   // 6. CREATE VEHICLES
   const vehicles = [
-    { model: 'Toyota Hilux 2022 (Tactical)', rate: 5000, desc: 'Standard security response vehicle.' },
-    { model: 'Toyota Land Cruiser (Armored)', rate: 15000, desc: 'B6 armored protection for VIPs.' },
-    { model: 'Mercedes Benz G-Wagon', rate: 25000, desc: 'High-profile escort vehicle.' },
+    {
+      model: 'Toyota Hilux 2022 (Tactical)',
+      rate: 5000,
+      desc: 'Standard security response vehicle.',
+    },
+    {
+      model: 'Toyota Land Cruiser (Armored)',
+      rate: 15000,
+      desc: 'B6 armored protection for VIPs.',
+    },
+    {
+      model: 'Mercedes Benz G-Wagon',
+      rate: 25000,
+      desc: 'High-profile escort vehicle.',
+    },
     { model: 'Lexus LX570', rate: 20000, desc: 'Luxury security escort.' },
   ];
 
@@ -176,7 +215,11 @@ async function main() {
     createdCustomers.push(user);
 
     // Add saved address for each customer
-    const addresses = ['Banana Island, Lagos', 'Maitama, Abuja', 'GRA, Port Harcourt'];
+    const addresses = [
+      'Banana Island, Lagos',
+      'Maitama, Abuja',
+      'GRA, Port Harcourt',
+    ];
     await prisma.savedAddress.create({
       data: {
         name: 'Home',
@@ -193,15 +236,20 @@ async function main() {
   for (let i = 0; i < 3; i++) {
     const customer = createdCustomers[i % createdCustomers.length];
     const company = companies[i % companies.length];
-    
+
     // Get a tier for this company
-    const tiers = await prisma.guardTier.findMany({ where: { companyId: company.id } });
+    const tiers = await prisma.guardTier.findMany({
+      where: { companyId: company.id },
+    });
     const tier = tiers[0];
 
     const booking = await prisma.booking.create({
       data: {
         serviceCategory: i % 2 === 0 ? 'ESCORT' : 'HOME_SECURITY',
-        pickupLocation: customer.email === 'femi@example.com' ? 'Murtala Muhammed International Airport' : 'Transcorp Hilton Abuja',
+        pickupLocation:
+          customer.email === 'femi@example.com'
+            ? 'Murtala Muhammed International Airport'
+            : 'Transcorp Hilton Abuja',
         scheduledDate: new Date(),
         scheduledTime: new Date(),
         durationHours: 5,
@@ -211,7 +259,7 @@ async function main() {
         subtotal: tier.hourlyRate * 5 * 2,
         tax: 500,
         serviceFee: 200,
-        totalAmount: (tier.hourlyRate * 5 * 2) + 700,
+        totalAmount: tier.hourlyRate * 5 * 2 + 700,
         status: i === 0 ? 'COMPLETED' : 'PENDING',
         userId: customer.id,
         companyId: company.id,
@@ -228,13 +276,17 @@ async function main() {
           bookingId: booking.id,
         },
       });
-      console.log(`✅ Completed booking & review created for ${customer.fullName}`);
+      console.log(
+        `✅ Completed booking & review created for ${customer.fullName}`,
+      );
     } else {
       console.log(`✅ Pending booking created for ${customer.fullName}`);
     }
   }
 
-  console.log('\n✨ Database seeding completed successfully with Nigerian data! ✨');
+  console.log(
+    '\n✨ Database seeding completed successfully with Nigerian data! ✨',
+  );
 }
 
 main()
