@@ -19,6 +19,9 @@ import { BookingsModule } from './modules/bookings/bookings.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { WalletModule } from './modules/wallet/wallet.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
+import { ReportsModule } from './modules/reports/reports.module';
+import { VehiclesModule } from './modules/vehicles/vehicles.module';
 
 @Module({
   imports: [
@@ -34,6 +37,9 @@ import { WalletModule } from './modules/wallet/wallet.module';
     ChatModule,
     NotificationsModule,
     WalletModule,
+    ReviewsModule,
+    ReportsModule,
+    VehiclesModule,
   ],
   controllers: [AppController],
   providers: [

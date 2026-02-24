@@ -5,6 +5,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { SupabaseJwtStrategy } from '../../common/guards/supabase-jwt.strategy';
+import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
@@ -12,12 +13,13 @@ import { SupabaseJwtStrategy } from '../../common/guards/supabase-jwt.strategy';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
-        secret: configService.get<string>('supabase.jwtSecret'),
+        secret: configService.get<string>('SUPABASE_JWT_SECRET'),
         signOptions: { expiresIn: '1h' },
       }),
       inject: [ConfigService],
     }),
     ConfigModule,
+    UsersModule,
   ],
   controllers: [AuthController],
   providers: [AuthService, SupabaseJwtStrategy],

@@ -14,6 +14,7 @@ import {
   ApiBearerAuth,
   ApiResponse,
   ApiQuery,
+  ApiBody,
 } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -21,6 +22,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { UserContext } from '../../common/interfaces/user-context.interface';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @ApiTags('users')
 @Controller('v1/users')
@@ -38,10 +40,11 @@ export class UsersController {
 
   @Patch('profile')
   @ApiOperation({ summary: 'Update current user profile' })
+  @ApiBody({ type: UpdateProfileDto })
   @ApiResponse({ status: 200, description: 'Profile updated' })
   async updateProfile(
     @CurrentUser() user: UserContext,
-    @Body() updateData: any,
+    @Body() updateData: UpdateProfileDto,
   ) {
     return this.usersService.update(user.userId, updateData);
   }
@@ -68,5 +71,27 @@ export class UsersController {
   @ApiResponse({ status: 404, description: 'User not found' })
   async findById(@Param('id') id: string) {
     return this.usersService.findById(id);
+  }
+
+  @Patch(':id/role')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Update user role (Admin only)' })
+  @ApiBody({ schema: { type: 'object', properties: { role: { type: 'string', enum: ['USER', 'COMPANY_ADMIN', 'ADMIN'] } } } })
+  @ApiResponse({ status: 200, description: 'User role updated' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  async updateRole(
+    @Param('id') id: string,
+    @Body() body: { role: 'USER' | 'COMPANY_ADMIN' | 'ADMIN' },
+  ) {
+    return this.usersService.updateRole(id, body.role);
+  }
+
+  @Delete(':id')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Delete user (Admin only)' })
+  @ApiResponse({ status: 200, description: 'User deleted' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  async delete(@Param('id') id: string) {
+    return this.usersService.delete(id);
   }
 }

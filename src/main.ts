@@ -39,7 +39,13 @@ async function bootstrap() {
     SwaggerModule.setup(swaggerConfig.path, app, document);
   }
 
-  const port = configService.get<number>('PORT') || 3000;
-  await app.listen(port);
+  const port = configService.get<number>('PORT') || 4000;
+  await app.listen(port, () => {
+    console.log(`Server is running on port ${port}`);
+    // swagger docs available at http://localhost:${port}${swaggerConfig?.path || '/api-docs'}
+    console.log(
+      `Swagger docs available at http://localhost:${port}/${swaggerConfig?.path || '/api-docs'}`,
+    );
+  });
 }
 bootstrap();

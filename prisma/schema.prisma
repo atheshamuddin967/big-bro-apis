@@ -6,7 +6,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql" // or "mysql"
+  provider = "postgresql"
 }
 
 // Enums
@@ -59,7 +59,7 @@ model User {
   age         Int?
   role        UserRole  @default(USER)
   avatarUrl   String?
-  
+
   walletBalance Float   @default(0.0)
 
   createdAt   DateTime  @default(now())
@@ -306,15 +306,70 @@ model Message {
   content   String
   isRead    Boolean  @default(false)
   type      String   @default("TEXT") // TEXT, IMAGE, etc.
-  
+
   senderId  String
   sender    User     @relation("Sender", fields: [senderId], references: [id])
-  
+
   receiverId String
   receiver   User     @relation("Receiver", fields: [receiverId], references: [id])
-  
+
   bookingId String?
   booking   Booking? @relation(fields: [bookingId], references: [id])
 
   createdAt DateTime @default(now())
+}
+
+// Report Enums
+enum ReportType {
+  USER_AGAINST_COMPANY
+  COMPANY_AGAINST_USER
+  USER_AGAINST_GUARD
+  GUARD_REPORT
+}
+
+enum ReportStatus {
+  PENDING
+  UNDER_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+enum ReportSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model Report {
+  id                String        @id @default(uuid())
+  type              ReportType
+  status            ReportStatus  @default(PENDING)
+  severity          ReportSeverity @default(MEDIUM)
+
+  // Report Details
+  title             String
+  description       String
+  category          String        // e.g., "Behavior", "Theft", "Attendance"
+  incidentDate      DateTime
+
+  // Reporter Info
+  reporterId        String
+  reporterType      String        // "USER", "COMPANY", "GUARD"
+
+  // Reported Entity Info
+  reportedEntityId  String        // ID of the company, guard, or user being reported
+  reportedEntityType String       // "COMPANY", "GUARD", "USER"
+
+  // Resolution
+  resolvedBy        String?       // Name or ID of admin who resolved
+  resolvedAt        DateTime?
+  resolutionNotes   String?
+
+  // Company Context (optional, for filtering)
+  companyId         String?       // If report is about a company's guard
+  companyName       String?
+
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 }

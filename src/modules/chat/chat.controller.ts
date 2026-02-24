@@ -14,11 +14,13 @@ import {
   ApiBearerAuth,
   ApiResponse,
   ApiQuery,
+  ApiBody,
 } from '@nestjs/swagger';
 import { ChatService } from './chat.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { UserContext } from '../../common/interfaces/user-context.interface';
+import { SendMessageDto } from './dto/chat.dto';
 
 @ApiTags('chat')
 @Controller('v1/chat/messages')
@@ -55,19 +57,14 @@ export class ChatController {
 
   @Post()
   @ApiOperation({ summary: 'Send message' })
+  @ApiBody({ type: SendMessageDto })
   @ApiResponse({ status: 201, description: 'Message sent' })
   async sendMessage(
     @CurrentUser() user: UserContext,
-    @Body()
-    body: {
-      content: string;
-      receiverId: string;
-      bookingId?: string;
-      type?: string;
-    },
+    @Body() sendMessageDto: SendMessageDto,
   ) {
     return this.chatService.sendMessage({
-      ...body,
+      ...sendMessageDto,
       senderId: user.userId,
     });
   }
