@@ -72,4 +72,23 @@ export class WalletService {
       },
     });
   }
+
+  async removePaymentMethod(userId: string, paymentMethodId: string) {
+    const paymentMethod = await this.prisma.paymentMethod.findFirst({
+      where: {
+        id: paymentMethodId,
+        userId,
+      },
+    });
+
+    if (!paymentMethod) {
+      throw new NotFoundException('Payment method not found');
+    }
+
+    await this.prisma.paymentMethod.delete({
+      where: { id: paymentMethodId },
+    });
+
+    return { message: 'Payment method deleted successfully' };
+  }
 }

@@ -2,8 +2,8 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class LoginDto {
   @ApiProperty({
-    description: 'Firebase authentication token',
-    example: 'eyJhbGciOiJSUzI1NiIsImtpZCI6Ij...',
+    description: 'Supabase authentication token',
+    example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
   })
   token: string;
 }

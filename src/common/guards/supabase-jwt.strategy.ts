@@ -13,7 +13,7 @@ export class SupabaseJwtStrategy extends PassportStrategy(
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('supabase.jwtSecret')!,
+      secretOrKey: configService.get<string>('SUPABASE_JWT_SECRET')!,
       algorithms: ['HS256'],
     });
   }

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Patch, Body, Query, Param, UseGuards } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -77,5 +77,16 @@ export class WalletController {
     @Body() addPaymentMethodDto: AddPaymentMethodDto,
   ) {
     return this.walletService.addPaymentMethod(user.userId, addPaymentMethodDto);
+  }
+
+  @Delete('payment-methods/:id')
+  @ApiOperation({ summary: 'Delete payment method' })
+  @ApiResponse({ status: 200, description: 'Payment method deleted' })
+  @ApiResponse({ status: 404, description: 'Payment method not found' })
+  async deletePaymentMethod(
+    @CurrentUser() user: UserContext,
+    @Param('id') id: string,
+  ) {
+    return this.walletService.removePaymentMethod(user.userId, id);
   }
 }

@@ -72,4 +72,26 @@ export class UsersController {
   async findById(@Param('id') id: string) {
     return this.usersService.findById(id);
   }
+
+  @Patch(':id/role')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Update user role (Admin only)' })
+  @ApiBody({ schema: { type: 'object', properties: { role: { type: 'string', enum: ['USER', 'COMPANY_ADMIN', 'ADMIN'] } } } })
+  @ApiResponse({ status: 200, description: 'User role updated' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  async updateRole(
+    @Param('id') id: string,
+    @Body() body: { role: 'USER' | 'COMPANY_ADMIN' | 'ADMIN' },
+  ) {
+    return this.usersService.updateRole(id, body.role);
+  }
+
+  @Delete(':id')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Delete user (Admin only)' })
+  @ApiResponse({ status: 200, description: 'User deleted' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  async delete(@Param('id') id: string) {
+    return this.usersService.delete(id);
+  }
 }
