@@ -27,6 +27,18 @@ async function bootstrap() {
     new ResponseTransformInterceptor(),
   );
 
+  // Enable CORS
+  app.enableCors({
+    origin: [
+      'http://localhost:5173', // Vite dev server
+      'http://localhost:3000', // Alternative frontend
+      process.env.FRONTEND_URL, // Production URL from env
+    ].filter(Boolean),
+    credentials: true, // Allow cookies
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  });
+
   const swaggerConfig = configService.get('swagger');
   if (swaggerConfig) {
     const swaggerOptions = new DocumentBuilder()
