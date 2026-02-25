@@ -10,7 +10,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ReportsService } from './reports.service';
-import { CreateReportDto, UpdateReportDto, QueryReportsDto } from './dto/reports.dto';
+import {
+  CreateReportDto,
+  UpdateReportDto,
+  QueryReportsDto,
+} from './dto/reports.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -28,11 +32,9 @@ export class ReportsController {
    */
   @Post()
   @UseGuards(JwtAuthGuard)
-  async createReport(
-    @CurrentUser() user: User,
-    @Body() dto: CreateReportDto,
-  ) {
-    const userRole = user.role === UserRole.COMPANY_ADMIN ? 'COMPANY_ADMIN' : 'USER';
+  async createReport(@CurrentUser() user: User, @Body() dto: CreateReportDto) {
+    const userRole =
+      user.role === UserRole.COMPANY_ADMIN ? 'COMPANY_ADMIN' : 'USER';
     return this.reportsService.create(
       user.id,
       user.fullName,
@@ -64,7 +66,12 @@ export class ReportsController {
       userCompanyId = company?.id;
     }
 
-    return this.reportsService.findAll(user.role, user.id, userCompanyId, query);
+    return this.reportsService.findAll(
+      user.role,
+      user.id,
+      userCompanyId,
+      query,
+    );
   }
 
   /**
@@ -94,10 +101,7 @@ export class ReportsController {
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.COMPANY_ADMIN)
-  async getReportById(
-    @Param('id') id: string,
-    @CurrentUser() user: User,
-  ) {
+  async getReportById(@Param('id') id: string, @CurrentUser() user: User) {
     // Get company ID for company admin
     let userCompanyId;
     if (user.role === UserRole.COMPANY_ADMIN) {
@@ -133,6 +137,12 @@ export class ReportsController {
     }
 
     const adminName = user.fullName;
-    return this.reportsService.update(id, dto, adminName, user.role, userCompanyId);
+    return this.reportsService.update(
+      id,
+      dto,
+      adminName,
+      user.role,
+      userCompanyId,
+    );
   }
 }

@@ -1,4 +1,14 @@
-import { Controller, Get, Post, Delete, Patch, Body, Query, Param, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Delete,
+  Patch,
+  Body,
+  Query,
+  Param,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -76,7 +86,10 @@ export class WalletController {
     @CurrentUser() user: UserContext,
     @Body() addPaymentMethodDto: AddPaymentMethodDto,
   ) {
-    return this.walletService.addPaymentMethod(user.userId, addPaymentMethodDto);
+    return this.walletService.addPaymentMethod(
+      user.userId,
+      addPaymentMethodDto,
+    );
   }
 
   @Delete('payment-methods/:id')

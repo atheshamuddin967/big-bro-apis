@@ -76,7 +76,14 @@ export class UsersController {
   @Patch(':id/role')
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Update user role (Admin only)' })
-  @ApiBody({ schema: { type: 'object', properties: { role: { type: 'string', enum: ['USER', 'COMPANY_ADMIN', 'ADMIN'] } } } })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        role: { type: 'string', enum: ['USER', 'COMPANY_ADMIN', 'ADMIN'] },
+      },
+    },
+  })
   @ApiResponse({ status: 200, description: 'User role updated' })
   @ApiResponse({ status: 404, description: 'User not found' })
   async updateRole(

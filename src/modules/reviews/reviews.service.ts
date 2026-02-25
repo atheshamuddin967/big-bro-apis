@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../users/prisma.service';
 import { CreateReviewDto, UpdateReviewDto } from './dto/review.dto';
 
@@ -67,7 +72,11 @@ export class ReviewsService {
   /**
    * Get all reviews with filters
    */
-  async findAll(params: { bookingId?: string; companyId?: string; userId?: string }) {
+  async findAll(params: {
+    bookingId?: string;
+    companyId?: string;
+    userId?: string;
+  }) {
     const where: any = {};
 
     if (params.bookingId) where.bookingId = params.bookingId;

@@ -53,10 +53,7 @@ export class CompaniesController {
   @ApiQuery({ name: 'skip', required: false, type: Number })
   @ApiQuery({ name: 'take', required: false, type: Number })
   @ApiResponse({ status: 200, description: 'List of companies' })
-  async findAll(
-    @Query('skip') skip?: number,
-    @Query('take') take?: number,
-  ) {
+  async findAll(@Query('skip') skip?: number, @Query('take') take?: number) {
     return this.companiesService.findAll({ skip, take });
   }
 
@@ -74,10 +71,7 @@ export class CompaniesController {
   @ApiOperation({ summary: 'Update company' })
   @ApiBody({ type: UpdateCompanyDto })
   @ApiResponse({ status: 200, description: 'Company updated' })
-  async update(
-    @Param('id') id: string,
-    @Body() updateData: UpdateCompanyDto,
-  ) {
+  async update(@Param('id') id: string, @Body() updateData: UpdateCompanyDto) {
     return this.companiesService.update(id, updateData);
   }
 

@@ -18,7 +18,8 @@ export class CreateNotificationDto {
 
   @ApiProperty({
     description: 'Notification body/message content',
-    example: 'Your security booking for January 20th has been confirmed. 5 guards have been assigned.',
+    example:
+      'Your security booking for January 20th has been confirmed. 5 guards have been assigned.',
   })
   @IsString()
   body: string;

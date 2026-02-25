@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../users/prisma.service';
 import {
   CreateReportDto,
@@ -16,12 +20,21 @@ export class ReportsService {
    * Create a new report
    * POST /v1/reports
    */
-  async create(userId: string, userName: string, userEmail: string, userRole: string, dto: CreateReportDto) {
+  async create(
+    userId: string,
+    userName: string,
+    userEmail: string,
+    userRole: string,
+    dto: CreateReportDto,
+  ) {
     // Determine company context if reporting a guard
     let companyId: string | null = null;
     let companyName: string | null = null;
 
-    if (dto.type === 'USER_AGAINST_GUARD' || dto.reportedEntityType === 'GUARD') {
+    if (
+      dto.type === 'USER_AGAINST_GUARD' ||
+      dto.reportedEntityType === 'GUARD'
+    ) {
       // Get the guard's company
       const guard = await this.prisma.guard.findUnique({
         where: { id: dto.reportedEntityId },
@@ -32,7 +45,10 @@ export class ReportsService {
         companyId = guard.companyId;
         companyName = guard.company.name;
       }
-    } else if (dto.type === 'USER_AGAINST_COMPANY' || dto.reportedEntityType === 'COMPANY') {
+    } else if (
+      dto.type === 'USER_AGAINST_COMPANY' ||
+      dto.reportedEntityType === 'COMPANY'
+    ) {
       // Get company info
       const company = await this.prisma.company.findUnique({
         where: { id: dto.reportedEntityId },
@@ -69,7 +85,12 @@ export class ReportsService {
    * GET /v1/reports - Super Admin sees all
    * GET /v1/reports?companyId=xxx - Company Admin sees their company's reports
    */
-  async findAll(userRole: string, userId: string, userCompanyId?: string, query?: QueryReportsDto) {
+  async findAll(
+    userRole: string,
+    userId: string,
+    userCompanyId?: string,
+    query?: QueryReportsDto,
+  ) {
     const where: any = {};
 
     // Companies can only see reports related to their guards
@@ -157,7 +178,7 @@ export class ReportsService {
           reporterEmail,
           reportedEntityName,
         };
-      })
+      }),
     );
 
     return enrichedReports;
@@ -178,7 +199,9 @@ export class ReportsService {
 
     // Company admins can only view their own company's reports
     if (userRole === 'COMPANY_ADMIN' && report.companyId !== userCompanyId) {
-      throw new ForbiddenException('You do not have permission to view this report');
+      throw new ForbiddenException(
+        'You do not have permission to view this report',
+      );
     }
 
     // Enrich with details
@@ -234,7 +257,13 @@ export class ReportsService {
    * Update report status (resolve/reject/start review)
    * PATCH /v1/reports/:id
    */
-  async update(id: string, dto: UpdateReportDto, adminName: string, userRole: string, userCompanyId?: string) {
+  async update(
+    id: string,
+    dto: UpdateReportDto,
+    adminName: string,
+    userRole: string,
+    userCompanyId?: string,
+  ) {
     const report = await this.prisma.report.findUnique({
       where: { id },
     });
@@ -245,7 +274,9 @@ export class ReportsService {
 
     // Company admins can only update their own company's reports
     if (userRole === 'COMPANY_ADMIN' && report.companyId !== userCompanyId) {
-      throw new ForbiddenException('You do not have permission to update this report');
+      throw new ForbiddenException(
+        'You do not have permission to update this report',
+      );
     }
 
     const updatedReport = await this.prisma.report.update({
@@ -253,7 +284,11 @@ export class ReportsService {
       data: {
         status: dto.status,
         resolvedBy: adminName,
-        resolvedAt: dto.status === ReportStatus.RESOLVED || dto.status === ReportStatus.REJECTED ? new Date() : null,
+        resolvedAt:
+          dto.status === ReportStatus.RESOLVED ||
+          dto.status === ReportStatus.REJECTED
+            ? new Date()
+            : null,
         resolutionNotes: dto.resolutionNotes,
       },
     });
@@ -272,14 +307,23 @@ export class ReportsService {
       where.companyId = userCompanyId;
     }
 
-    const [total, pending, underReview, resolved, rejected, critical] = await Promise.all([
-      this.prisma.report.count({ where }),
-      this.prisma.report.count({ where: { ...where, status: ReportStatus.PENDING } }),
-      this.prisma.report.count({ where: { ...where, status: ReportStatus.UNDER_REVIEW } }),
-      this.prisma.report.count({ where: { ...where, status: ReportStatus.RESOLVED } }),
-      this.prisma.report.count({ where: { ...where, status: ReportStatus.REJECTED } }),
-      this.prisma.report.count({ where: { ...where, severity: 'CRITICAL' } }),
-    ]);
+    const [total, pending, underReview, resolved, rejected, critical] =
+      await Promise.all([
+        this.prisma.report.count({ where }),
+        this.prisma.report.count({
+          where: { ...where, status: ReportStatus.PENDING },
+        }),
+        this.prisma.report.count({
+          where: { ...where, status: ReportStatus.UNDER_REVIEW },
+        }),
+        this.prisma.report.count({
+          where: { ...where, status: ReportStatus.RESOLVED },
+        }),
+        this.prisma.report.count({
+          where: { ...where, status: ReportStatus.REJECTED },
+        }),
+        this.prisma.report.count({ where: { ...where, severity: 'CRITICAL' } }),
+      ]);
 
     return {
       total,

@@ -1,6 +1,20 @@
-import { Controller, Get, Post, Patch, Delete, Param, Body, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Param,
+  Body,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { VehiclesService } from './vehicles.service';
-import { CreateVehicleDto, UpdateVehicleDto, QueryVehiclesDto } from './dto/vehicle.dto';
+import {
+  CreateVehicleDto,
+  UpdateVehicleDto,
+  QueryVehiclesDto,
+} from './dto/vehicle.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -19,7 +33,10 @@ export class VehiclesController {
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.COMPANY_ADMIN)
-  async createVehicle(@CurrentUser() user: User, @Body() dto: CreateVehicleDto) {
+  async createVehicle(
+    @CurrentUser() user: User,
+    @Body() dto: CreateVehicleDto,
+  ) {
     return this.vehiclesService.create(user.id, dto);
   }
 

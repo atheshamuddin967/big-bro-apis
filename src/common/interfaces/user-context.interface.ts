@@ -1,6 +1,7 @@
+import type { UserRole } from '@prisma/client';
+
 export interface UserContext {
-  userId: string;
+  userId: string; // Supabase UUID (same as User.id)
   email: string;
-  supabaseUid: string;
-  roles: string[];
+  role: UserRole; // Single role from your database
 }

@@ -40,7 +40,8 @@ export class CreateCompanyDto {
 
   @ApiPropertyOptional({
     description: 'Company description and services offered',
-    example: 'Providing top-tier security services including event security, VIP protection, and residential security across Pakistan.',
+    example:
+      'Providing top-tier security services including event security, VIP protection, and residential security across Pakistan.',
   })
   @IsOptional()
   @IsString()

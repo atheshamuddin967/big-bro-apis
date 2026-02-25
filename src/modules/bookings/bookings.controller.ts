@@ -105,10 +105,7 @@ export class BookingsController {
   @ApiOperation({ summary: 'Update booking' })
   @ApiBody({ type: UpdateBookingDto })
   @ApiResponse({ status: 200, description: 'Booking updated' })
-  async update(
-    @Param('id') id: string,
-    @Body() updateData: UpdateBookingDto,
-  ) {
+  async update(@Param('id') id: string, @Body() updateData: UpdateBookingDto) {
     return this.bookingsService.update(id, updateData);
   }
 
@@ -120,7 +117,13 @@ export class BookingsController {
       properties: {
         status: {
           type: 'string',
-          enum: ['PENDING', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
+          enum: [
+            'PENDING',
+            'CONFIRMED',
+            'IN_PROGRESS',
+            'COMPLETED',
+            'CANCELLED',
+          ],
           description: 'New booking status',
         },
       },
@@ -128,10 +131,7 @@ export class BookingsController {
     },
   })
   @ApiResponse({ status: 200, description: 'Status updated' })
-  async updateStatus(
-    @Param('id') id: string,
-    @Body('status') status: string,
-  ) {
+  async updateStatus(@Param('id') id: string, @Body('status') status: string) {
     return this.bookingsService.updateStatus(id, status as any);
   }
 

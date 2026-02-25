@@ -1,6 +1,22 @@
-import { Controller, Get, Post, Body, Patch, Param, Query, UseGuards, HttpCode, HttpStatus, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Query,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+  Delete,
+} from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
-import { CreateReviewDto, UpdateReviewDto, QueryReviewsDto } from './dto/review.dto';
+import {
+  CreateReviewDto,
+  UpdateReviewDto,
+  QueryReviewsDto,
+} from './dto/review.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';

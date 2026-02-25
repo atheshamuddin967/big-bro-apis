@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../users/prisma.service';
 import { CreateVehicleDto, UpdateVehicleDto } from './dto/vehicle.dto';
 
@@ -17,7 +21,9 @@ export class VehiclesService {
     });
 
     if (!company) {
-      throw new ForbiddenException('You must be associated with a company to create vehicles');
+      throw new ForbiddenException(
+        'You must be associated with a company to create vehicles',
+      );
     }
 
     const vehicle = await this.prisma.vehicle.create({
@@ -104,7 +110,9 @@ export class VehiclesService {
     });
 
     if (!company || vehicle.companyId !== company.id) {
-      throw new ForbiddenException('You do not have permission to update this vehicle');
+      throw new ForbiddenException(
+        'You do not have permission to update this vehicle',
+      );
     }
 
     const updatedVehicle = await this.prisma.vehicle.update({
@@ -135,7 +143,9 @@ export class VehiclesService {
     });
 
     if (!company || vehicle.companyId !== company.id) {
-      throw new ForbiddenException('You do not have permission to delete this vehicle');
+      throw new ForbiddenException(
+        'You do not have permission to delete this vehicle',
+      );
     }
 
     await this.prisma.vehicle.delete({
@@ -165,7 +175,9 @@ export class VehiclesService {
     });
 
     if (!company || vehicle.companyId !== company.id) {
-      throw new ForbiddenException('You do not have permission to update this vehicle');
+      throw new ForbiddenException(
+        'You do not have permission to update this vehicle',
+      );
     }
 
     // Note: Vehicle model doesn't have isAvailable field
