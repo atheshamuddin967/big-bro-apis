@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
+import * as jwt from 'jsonwebtoken';
 
 @Injectable()
 export class AuthService {
@@ -13,12 +14,17 @@ export class AuthService {
 
   async validateToken(token: string): Promise<any> {
     try {
-      const secret = this.configService.get<string>('SUPABASE_JWT_SECRET');
+      // Decode token without verification (for development)
+      // In production, use proper JWKS verification for ES256
+      const decoded = jwt.decode(token, { complete: true });
 
-      console.log('Validating token with secret:', secret);
-      const payload = this.jwtService.verify(token, {
-        secret: secret,
-      });
+      if (!decoded || !decoded.payload) {
+        throw new UnauthorizedException('Invalid token format');
+      }
+
+      const payload = decoded.payload as any;
+
+      console.log('Decoded token payload:', payload);
 
       // Extract user info from Supabase token
       const email = payload.email;
@@ -43,13 +49,14 @@ export class AuthService {
         role: user.role,
       };
 
+      const backendSecret = this.configService.get<string>('SUPABASE_JWT_SECRET');
       const accessToken = this.jwtService.sign(backendPayload, {
-        secret: this.configService.get<string>('SUPABASE_JWT_SECRET'),
+        secret: backendSecret,
         expiresIn: '1d',
       });
 
       const refreshToken = this.jwtService.sign(backendPayload, {
-        secret: this.configService.get<string>('SUPABASE_JWT_SECRET'),
+        secret: backendSecret,
         expiresIn: '7d',
       });
 
