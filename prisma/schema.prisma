@@ -1,0 +1,594 @@
+// BigBros — domain model
+// Source of truth: claude-oaisis-plan.md § "Domain model (full schema reset)".
+// Execution doc: docs/epics/E1/E1.1.md.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  // postgis is ours (E1.2 enables it via raw SQL); the others are Supabase-managed.
+  extensions = [postgis, pg_graphql, pg_stat_statements, pgcrypto, supabase_vault, uuidOssp(map: "uuid-ossp")]
+}
+
+// =========================================================
+// Enums
+// =========================================================
+
+enum UserRole {
+  USER
+  GUARD
+  COMPANY_ADMIN
+  PLATFORM_ADMIN
+}
+
+enum CompanyStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum CompanyAdminRole {
+  OWNER
+  MANAGER
+}
+
+enum GuardTierCode {
+  STANDARD
+  ELITE
+  ARMED
+  VIP
+}
+
+enum VehicleCategoryCode {
+  NONE
+  SEDAN
+  SUV
+  ARMORED
+  LUXURY
+  PATROL
+}
+
+enum GuardStatus {
+  PENDING_DOCS
+  ACTIVE
+  VERIFIED
+  SUSPENDED
+}
+
+enum GuardDocumentType {
+  LICENSE
+  WEAPONS_PERMIT
+  TRAINING_CERT
+  ID
+}
+
+enum ServiceType {
+  ESCORT
+  STATIC
+  ARMED_PATROL
+  CONVOY
+}
+
+enum BookingStatus {
+  REQUESTED
+  DISPATCHING
+  ACCEPTED
+  VEHICLE_ASSIGNED
+  ON_WAY
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  FAILED_NO_GUARDS
+}
+
+enum DispatchOfferResponse {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  REVOKED
+}
+
+enum PaymentGateway {
+  MOCK
+  PAYSTACK
+  STRIPE
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTH_PENDING
+  AUTHORIZED
+  CAPTURE_PENDING
+  CAPTURED
+  VOID_PENDING
+  VOIDED
+  REFUND_PENDING
+  REFUNDED
+  FAILED
+}
+
+enum RatingToType {
+  GUARD
+  USER
+  COMPANY
+}
+
+enum ReportAgainstType {
+  USER
+  GUARD
+  COMPANY
+}
+
+enum ReportSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ReportStatus {
+  PENDING
+  UNDER_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+// =========================================================
+// Core actors
+// =========================================================
+
+model User {
+  id                String   @id @default(uuid()) @db.Uuid
+  phone             String   @unique
+  fullName          String
+  photoUrl          String?
+  role              UserRole @default(USER)
+  emergencyContacts Json     @default("[]") // E.164 strings, max 5 (validated app-side)
+  expoPushTokens    String[] @default([])
+  avgRating         Float    @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  guard         Guard?
+  companyAdmin  CompanyAdminUser?
+  bookings      Booking[]
+  messagesSent  Message[]         @relation("MessageSender")
+  ratingsGiven  Rating[]          @relation("RatingFrom")
+  sosEvents     SosEvent[]
+  notifications Notification[]
+  reportsFiled  Report[]          @relation("ReportReporter")
+  auditLogs     AuditLog[]
+
+  @@index([role])
+}
+
+model Company {
+  id                String        @id @default(uuid()) @db.Uuid
+  name              String
+  logoUrl           String?
+  status            CompanyStatus @default(PENDING)
+  licenseNumber     String
+  payoutMethod      Json          @default("{}")
+  commissionRateBps Int           @default(1500) // 15.00%
+  rating            Float         @default(0)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  branches    CompanyBranch[]
+  admins      CompanyAdminUser[]
+  guards      Guard[]
+  vehicles    Vehicle[]
+  pricingRows CompanyPricing[]
+
+  @@index([status])
+}
+
+model CompanyBranch {
+  id                   String @id @default(uuid()) @db.Uuid
+  companyId            String @db.Uuid
+  name                 String
+  cityCode             String
+  regionCode           String
+  dispatchBaseRadiusKm Int    @default(5)
+  dispatchMaxRadiusKm  Int    @default(15)
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  guards   Guard[]
+  vehicles Vehicle[]
+
+  @@index([companyId])
+  @@index([cityCode])
+}
+
+model CompanyAdminUser {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @unique @db.Uuid
+  companyId String           @db.Uuid
+  role      CompanyAdminRole @default(OWNER)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+// =========================================================
+// Platform-managed catalogs
+// =========================================================
+
+model GuardTier {
+  code                GuardTierCode @id
+  label               String
+  baseHourlyRateMinor Int
+  scarcityFactorBps   Int           @default(10000) // 1.0x default
+
+  guards      Guard[]
+  bookings    Booking[]
+  pricingRows CompanyPricing[]
+}
+
+model VehicleCategory {
+  code                VehicleCategoryCode @id
+  label               String
+  baseHourlyRateMinor Int
+
+  vehicles    Vehicle[]
+  bookings    Booking[]
+  pricingRows CompanyPricing[]
+}
+
+model PlatformConfig {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+  updatedBy String?  @db.Uuid
+}
+
+// =========================================================
+// Inventory
+// =========================================================
+
+model Guard {
+  id         String                                 @id @default(uuid()) @db.Uuid
+  userId     String                                 @unique @db.Uuid
+  companyId  String                                 @db.Uuid
+  branchId   String                                 @db.Uuid
+  tierCode   GuardTierCode
+  isOnline   Boolean                                @default(false)
+  currentLat Float?
+  currentLng Float?
+  /// Maintained by the bigbros_sync_geo trigger (E1.2). Do not write from app code.
+  location   Unsupported("geography(Point, 4326)")?
+  lastSeenAt DateTime?
+  status     GuardStatus                            @default(PENDING_DOCS)
+  avgRating  Float                                  @default(0)
+  totalJobs  Int                                    @default(0)
+  createdAt  DateTime                               @default(now())
+  updatedAt  DateTime                               @updatedAt
+
+  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company          Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch           CompanyBranch       @relation(fields: [branchId], references: [id])
+  tier             GuardTier           @relation(fields: [tierCode], references: [code])
+  documents        GuardDocument[]
+  assignments      BookingAssignment[]
+  offers           DispatchOffer[]
+  acceptedAttempts DispatchAttempt[]   @relation("DispatchAcceptedBy")
+
+  @@index([branchId, isOnline, tierCode])
+  @@index([companyId, status])
+}
+
+model GuardDocument {
+  id         String            @id @default(uuid()) @db.Uuid
+  guardId    String            @db.Uuid
+  type       GuardDocumentType
+  fileUrl    String
+  verifiedAt DateTime?
+  verifiedBy String?           @db.Uuid
+
+  guard Guard @relation(fields: [guardId], references: [id], onDelete: Cascade)
+
+  @@index([guardId])
+}
+
+model Vehicle {
+  id           String                                 @id @default(uuid()) @db.Uuid
+  companyId    String                                 @db.Uuid
+  branchId     String                                 @db.Uuid
+  categoryCode VehicleCategoryCode
+  make         String
+  model        String
+  plate        String
+  photoUrl     String?
+  isAvailable  Boolean                                @default(true)
+  currentLat   Float?
+  currentLng   Float?
+  /// Maintained by the bigbros_sync_geo trigger (E1.2). Do not write from app code.
+  location     Unsupported("geography(Point, 4326)")?
+  createdAt    DateTime                               @default(now())
+  updatedAt    DateTime                               @updatedAt
+
+  company     Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  branch      CompanyBranch       @relation(fields: [branchId], references: [id])
+  category    VehicleCategory     @relation(fields: [categoryCode], references: [code])
+  assignments BookingAssignment[]
+
+  @@unique([companyId, plate])
+  @@index([companyId, categoryCode, isAvailable])
+}
+
+model CompanyPricing {
+  id                  String              @id @default(uuid()) @db.Uuid
+  companyId           String              @db.Uuid
+  tierCode            GuardTierCode
+  vehicleCategoryCode VehicleCategoryCode
+  hourlyRateMinor     Int
+
+  company         Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  tier            GuardTier       @relation(fields: [tierCode], references: [code])
+  vehicleCategory VehicleCategory @relation(fields: [vehicleCategoryCode], references: [code])
+
+  @@unique([companyId, tierCode, vehicleCategoryCode])
+  @@index([tierCode, vehicleCategoryCode])
+}
+
+// =========================================================
+// Bookings & dispatch
+// =========================================================
+
+model Booking {
+  id                   String              @id @default(uuid()) @db.Uuid
+  userId               String              @db.Uuid
+  status               BookingStatus       @default(REQUESTED)
+  serviceType          ServiceType
+  tierCode             GuardTierCode
+  vehicleCategoryCode  VehicleCategoryCode
+  guardCount           Int                 @default(1)
+  vehicleCount         Int                 @default(0)
+  pickupLat            Float
+  pickupLng            Float
+  dropoffLat           Float?
+  dropoffLng           Float?
+  scheduledFor         DateTime
+  startedAt            DateTime?
+  completedAt          DateTime?
+  estimatedDurationMin Int
+  actualDurationMin    Int?
+  isCustomRequest      Boolean             @default(false)
+  requestedCompanyId   String?             @db.Uuid
+  requestedVehicleId   String?             @db.Uuid
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  user            User            @relation(fields: [userId], references: [id])
+  tier            GuardTier       @relation(fields: [tierCode], references: [code])
+  vehicleCategory VehicleCategory @relation(fields: [vehicleCategoryCode], references: [code])
+
+  pricingSnapshot  BookingPricingSnapshot?
+  assignments      BookingAssignment[]
+  dispatchAttempts DispatchAttempt[]
+  payment          Payment?
+  stops            BookingStop[]
+  messages         Message[]
+  ratings          Rating[]
+  sosEvents        SosEvent[]
+  reports          Report[]
+
+  @@index([userId, status])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([scheduledFor])
+}
+
+model BookingStop {
+  id        String  @id @default(uuid()) @db.Uuid
+  bookingId String  @db.Uuid
+  sequence  Int
+  lat       Float
+  lng       Float
+  address   String?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, sequence])
+  @@index([bookingId])
+}
+
+model BookingPricingSnapshot {
+  id                            String @id @default(uuid()) @db.Uuid
+  bookingId                     String @unique @db.Uuid
+  marketplaceAvgHourlyRateMinor Int
+  surgeMultiplierBps            Int
+  distanceKm                    Float
+  baseAmountMinor               Int
+  surgeAmountMinor              Int
+  platformFeeMinor              Int
+  taxMinor                      Int
+  totalAmountMinor              Int
+  capturedAmountMinor           Int    @default(0)
+  currency                      String @db.Char(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+model BookingAssignment {
+  id         String    @id @default(uuid()) @db.Uuid
+  bookingId  String    @db.Uuid
+  guardId    String    @db.Uuid
+  vehicleId  String?   @db.Uuid
+  assignedAt DateTime  @default(now())
+  acceptedAt DateTime?
+
+  booking Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  guard   Guard    @relation(fields: [guardId], references: [id])
+  vehicle Vehicle? @relation(fields: [vehicleId], references: [id])
+
+  @@unique([bookingId, guardId])
+  @@index([guardId])
+}
+
+model DispatchAttempt {
+  id                String    @id @default(uuid()) @db.Uuid
+  bookingId         String    @db.Uuid
+  radiusKm          Int
+  broadcastAt       DateTime  @default(now())
+  expiredAt         DateTime?
+  acceptedByGuardId String?   @db.Uuid
+  expansionStage    Int
+
+  booking         Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  acceptedByGuard Guard?          @relation("DispatchAcceptedBy", fields: [acceptedByGuardId], references: [id])
+  offers          DispatchOffer[]
+
+  @@index([bookingId, expansionStage])
+}
+
+model DispatchOffer {
+  id                String                @id @default(uuid()) @db.Uuid
+  dispatchAttemptId String                @db.Uuid
+  guardId           String                @db.Uuid
+  sentAt            DateTime              @default(now())
+  respondedAt       DateTime?
+  response          DispatchOfferResponse @default(PENDING)
+
+  attempt DispatchAttempt @relation(fields: [dispatchAttemptId], references: [id], onDelete: Cascade)
+  guard   Guard           @relation(fields: [guardId], references: [id])
+
+  @@unique([dispatchAttemptId, guardId])
+  @@index([guardId, response])
+}
+
+// =========================================================
+// Payments
+// =========================================================
+
+model Payment {
+  id                  String         @id @default(uuid()) @db.Uuid
+  bookingId           String         @unique @db.Uuid
+  gateway             PaymentGateway
+  authIntentId        String
+  captureIntentId     String?
+  refundIntentId      String?
+  paymentMethodToken  String?
+  gatewayReference    String?
+  idempotencyKey      String?
+  authAmountMinor     Int
+  capturedAmountMinor Int            @default(0)
+  refundedAmountMinor Int            @default(0)
+  status              PaymentStatus  @default(PENDING)
+  failureCode         String?
+  failureMessage      String?
+  metadata            Json?
+  currency            String         @db.Char(3)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([gateway, gatewayReference])
+  @@index([idempotencyKey])
+}
+
+// =========================================================
+// Chat, ratings, safety, notifications, reports, audit
+// =========================================================
+
+model Message {
+  id           String    @id @default(uuid()) @db.Uuid
+  bookingId    String    @db.Uuid
+  senderUserId String    @db.Uuid
+  content      String    @db.VarChar(2000)
+  sentAt       DateTime  @default(now())
+  readAt       DateTime?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  sender  User    @relation("MessageSender", fields: [senderUserId], references: [id])
+
+  @@index([bookingId, sentAt(sort: Desc)])
+}
+
+model Rating {
+  id         String       @id @default(uuid()) @db.Uuid
+  bookingId  String       @db.Uuid
+  fromUserId String       @db.Uuid
+  toType     RatingToType
+  toId       String       @db.Uuid
+  stars      Int
+  comment    String?      @db.VarChar(500)
+  createdAt  DateTime     @default(now())
+
+  booking  Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  fromUser User    @relation("RatingFrom", fields: [fromUserId], references: [id])
+
+  @@unique([bookingId, fromUserId, toType])
+  @@index([toType, toId])
+}
+
+model SosEvent {
+  id             String    @id @default(uuid()) @db.Uuid
+  bookingId      String    @db.Uuid
+  userId         String    @db.Uuid
+  lat            Float
+  lng            Float
+  firedAt        DateTime  @default(now())
+  acknowledgedBy String?   @db.Uuid
+  acknowledgedAt DateTime?
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@index([bookingId])
+  @@index([firedAt(sort: Desc)])
+}
+
+model Notification {
+  id      String    @id @default(uuid()) @db.Uuid
+  userId  String    @db.Uuid
+  type    String
+  payload Json
+  sentAt  DateTime  @default(now())
+  readAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, sentAt(sort: Desc)])
+}
+
+model Report {
+  id             String            @id @default(uuid()) @db.Uuid
+  bookingId      String            @db.Uuid
+  reporterUserId String            @db.Uuid
+  againstType    ReportAgainstType
+  againstId      String            @db.Uuid
+  severity       ReportSeverity    @default(MEDIUM)
+  body           String            @db.VarChar(2000)
+  status         ReportStatus      @default(PENDING)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  booking  Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  reporter User    @relation("ReportReporter", fields: [reporterUserId], references: [id])
+
+  @@index([bookingId])
+  @@index([status, createdAt(sort: Desc)])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String   @db.Uuid
+  action      String
+  targetType  String
+  targetId    String
+  payload     Json     @default("{}")
+  at          DateTime @default(now())
+
+  actor User @relation(fields: [actorUserId], references: [id])
+
+  @@index([actorUserId, at(sort: Desc)])
+  @@index([targetType, targetId])
+}
