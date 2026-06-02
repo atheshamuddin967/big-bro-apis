@@ -1,69 +1,36 @@
-import {
-  Controller,
-  Post,
-  Body,
-  Get,
-  UseGuards,
-  HttpCode,
-  HttpStatus,
-} from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiBearerAuth,
-  ApiResponse,
-  ApiBody,
-} from '@nestjs/swagger';
-import { AuthService } from './auth.service';
+import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import type { UserContext } from '../../common/interfaces/user-context.interface';
-import { LoginDto, RefreshTokenDto, LogoutDto } from './dto/auth.dto';
+import { AuthService } from './auth.service';
+import { RequestOtpDto, VerifyOtpDto } from './dto/auth.dto';
 
 @ApiTags('auth')
-@Controller('v1/auth')
+@Controller('v1/auth/otp')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
-  @Post('login')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Login with Supabase JWT' })
-  @ApiBody({ type: LoginDto })
-  @ApiResponse({ status: 200, description: 'Token validated successfully' })
-  @ApiResponse({ status: 401, description: 'Invalid token' })
-  async login(@Body() loginDto: LoginDto) {
-    return this.authService.validateToken(loginDto.token);
+  @Post('request')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Request OTP code' })
+  @ApiBody({ type: RequestOtpDto })
+  @ApiResponse({ status: 200, description: 'OTP sent successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid phone number' })
+  requestOtp(@Body() dto: RequestOtpDto) {
+    return this.authService.requestOtp(dto);
   }
 
   @Public()
-  @Post('refresh')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Refresh access token' })
-  @ApiBody({ type: RefreshTokenDto })
-  @ApiResponse({ status: 200, description: 'New access token generated' })
-  @ApiResponse({ status: 401, description: 'Invalid refresh token' })
-  async refresh(@Body() refreshTokenDto: RefreshTokenDto) {
-    return this.authService.refreshToken(refreshTokenDto.refreshToken);
-  }
-
-  @Post('logout')
-  @HttpCode(HttpStatus.OK)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Logout and blacklist token' })
-  @ApiBody({ type: LogoutDto })
-  @ApiResponse({ status: 200, description: 'Logged out successfully' })
-  async logout(@Body() logoutDto: LogoutDto) {
-    return this.authService.logout(logoutDto.token);
-  }
-
-  @Get('me')
-  @UseGuards(AuthGuard('supabase-jwt'))
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get current user profile' })
-  @ApiResponse({ status: 200, description: 'User profile retrieved' })
-  async getProfile(@CurrentUser() user: UserContext) {
-    return user;
+  @Post('verify')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Verify OTP code and receive access token' })
+  @ApiBody({ type: VerifyOtpDto })
+  @ApiResponse({
+    status: 200,
+    description: 'OTP verified, access token returned',
+  })
+  @ApiResponse({ status: 401, description: 'Invalid or expired OTP code' })
+  verifyOtp(@Body() dto: VerifyOtpDto) {
+    return this.authService.verifyOtp(dto);
   }
 }

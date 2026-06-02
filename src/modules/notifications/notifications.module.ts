@@ -1,13 +1,20 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import {
+  EmailAdapter,
+  ExpoPushAdapter,
+  TwilioAdapter,
+} from './notification-adapters';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
-import { PrismaService } from '../users/prisma.service';
 
 @Module({
-  imports: [ConfigModule],
   controllers: [NotificationsController],
-  providers: [NotificationsService, PrismaService],
-  exports: [NotificationsService],
+  providers: [
+    NotificationsService,
+    ExpoPushAdapter,
+    TwilioAdapter,
+    EmailAdapter,
+  ],
+  exports: [NotificationsService, TwilioAdapter, EmailAdapter],
 })
 export class NotificationsModule {}

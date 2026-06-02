@@ -123,3 +123,74 @@ export interface ExampleDto {
   @IsDate()
   createdAt?: Date;
 }
+
+---
+
+# Swagger Documentation Conventions
+
+## Purpose
+
+Every controller and DTO in `src/modules/` MUST include Swagger decorators so that `/api-docs` provides accurate, useful documentation for frontend developers.
+
+## Controller-Level Decorators
+
+Every controller class MUST have:
+- `@ApiTags('<module-name>')` — groups endpoints by module in Swagger UI
+
+Every endpoint method SHOULD have:
+- `@ApiOperation({ summary: '<one-line action>', description?: '<detail>' })`
+- `@ApiBody({ type: CreateFooDto })` for POST/PATCH/PUT endpoints with a body
+- `@ApiParam({ name: '<param>', type: 'string', format: 'uuid' })` for each path parameter
+- `@ApiQuery({ name: '<param>', required: false, type: <Type> })` for each query parameter
+- `@ApiResponse({ status: 200, description: '<what returns>' })` for success
+- `@ApiResponse({ status: 404, description: '<why 404>' })` for common errors
+
+## DTO Property Decorators (`src/modules/<module>/dto/*.dto.ts`)
+
+Use `@ApiProperty()` for required fields, `@ApiPropertyOptional()` for optional fields.
+
+```typescript
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export class CreateBookingDto {
+  @ApiProperty({
+    description: 'Security guard tier code',
+    example: 'STANDARD',
+    enum: GuardTierCode,
+  })
+  @IsEnum(GuardTierCode)
+  tierCode!: GuardTierCode;
+
+  @ApiProperty({
+    description: 'Pickup latitude in decimal degrees',
+    example: 31.5204,
+  })
+  @IsNumber()
+  pickupLat!: number;
+
+  @ApiPropertyOptional({
+    description: 'Dropoff longitude (null if no dropoff)',
+    example: 73.0479,
+  })
+  @IsOptional()
+  @IsNumber()
+  dropoffLng?: number;
+}
+```
+
+Requirements:
+- **description** — always required. Explain what the field represents.
+- **example** — always required. Show a realistic value.
+- **enum** — required when the type is an enum.
+- **minimum / maximum** — add for numeric fields with bounds.
+
+## Prohibited
+
+- Do NOT use the deprecated `@ApiModelProperty()` (decorator removed in swagger 6+)
+- Do NOT add swagger decorators to `_legacy_modules/` — those will not appear in the official docs
+- Do NOT use inline schema objects in `@ApiBody({ schema: { ... } })` for complex requests — create a proper DTO class instead
+- Do NOT import `@nestjs/swagger` from within `_legacy_modules/`
+
+## Migration Note
+
+All new modules live under `src/modules/`. If you need to update documentation for an endpoint, update the controller and DTO in `src/modules/` — not in `_legacy_modules/`.

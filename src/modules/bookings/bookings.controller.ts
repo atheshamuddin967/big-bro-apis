@@ -1,160 +1,196 @@
 import {
+  Body,
   Controller,
   Get,
-  Post,
-  Patch,
   Param,
-  Body,
+  ParseUUIDPipe,
+  Post,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
-  ApiBearerAuth,
-  ApiResponse,
+  ApiParam,
   ApiQuery,
   ApiBody,
+  ApiResponse,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
-import { BookingsService } from './bookings.service';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { Public } from '../../common/decorators/public.decorator';
+import { UserRole } from '@prisma/client';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Public } from '../../common/decorators/public.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
 import type { UserContext } from '../../common/interfaces/user-context.interface';
-import { CreateBookingDto, UpdateBookingDto } from './dto/booking.dto';
+import { BookingsService } from './bookings.service';
+import { AssignVehicleDto } from './dto/assign-vehicle.dto';
+import { CreateBookingDto } from './dto/create-booking.dto';
+import { ExtendBookingDto } from './dto/extend-booking.dto';
+import { QuoteBookingRequestDto } from './dto/quote-booking-request.dto';
+import { RespondExtensionDto } from './dto/respond-extension.dto';
+import { TransitionBookingDto } from './dto/transition-booking.dto';
 
 @ApiTags('bookings')
 @Controller('v1/bookings')
-@UseGuards(JwtAuthGuard)
-@ApiBearerAuth()
 export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
-  @Post()
-  @ApiOperation({ summary: 'Create booking request' })
-  @ApiBody({ type: CreateBookingDto })
-  @ApiResponse({ status: 201, description: 'Booking created' })
-  async create(
-    @Body() createData: CreateBookingDto,
-    @CurrentUser() user: UserContext,
+  @Public()
+  @Post('quote')
+  @ApiOperation({ summary: 'Get a price quote for a booking' })
+  @ApiBody({ type: QuoteBookingRequestDto })
+  @ApiResponse({ status: 200, description: 'Price quote with breakdown' })
+  quote(
+    @Body() dto: QuoteBookingRequestDto,
+    @CurrentUser() user?: UserContext,
   ) {
-    // Calculate total amount (will be properly calculated based on company rates)
-    const hourlyRate = 0;
-    const subtotal = hourlyRate * (createData.durationHours || 1);
-    const tax = subtotal * 0.1; // 10% tax
-    const serviceFee = 100; // Fixed service fee
-    const totalAmount = subtotal + tax + serviceFee;
+    return this.bookingsService.quote(
+      dto,
+      user ? { id: user.id, role: user.role } : undefined,
+    );
+  }
 
-    return this.bookingsService.create({
-      serviceCategory: createData.serviceCategory,
-      pickupLocation: createData.pickupLocation,
-      dropoffLocation: createData.dropoffLocation,
-      pickupLat: createData.pickupLat,
-      pickupLng: createData.pickupLng,
-      dropoffLat: createData.dropoffLat,
-      dropoffLng: createData.dropoffLng,
-      scheduledDate: new Date(createData.scheduledDate),
-      scheduledTime: new Date(createData.scheduledTime),
-      durationHours: createData.durationHours,
-      guardCount: createData.guardCount,
-      guardTier: createData.guardTierId
-        ? { connect: { id: createData.guardTierId } }
-        : undefined,
-      vehicle: createData.vehicleId
-        ? { connect: { id: createData.vehicleId } }
-        : undefined,
-      hourlyRate,
-      subtotal,
-      tax,
-      serviceFee,
-      totalAmount,
-      user: { connect: { id: user.userId } },
-      company: { connect: { id: createData.companyId } },
-    });
+  @Post()
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Create a new booking' })
+  @ApiBody({ type: CreateBookingDto })
+  @ApiResponse({
+    status: 201,
+    description: 'Booking created with payment auth',
+  })
+  create(@Body() dto: CreateBookingDto, @CurrentUser() user: UserContext) {
+    return this.bookingsService.create({ id: user.id }, dto);
   }
 
   @Get()
-  @ApiOperation({ summary: 'List bookings (filtered)' })
-  @ApiQuery({ name: 'skip', required: false, type: Number })
-  @ApiQuery({ name: 'take', required: false, type: Number })
-  @ApiQuery({ name: 'status', required: false, type: String })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List bookings for current user' })
+  @ApiQuery({
+    name: 'scope',
+    required: false,
+    enum: ['active', 'history', 'all'],
+    description: 'Filter by scope',
+  })
   @ApiResponse({ status: 200, description: 'List of bookings' })
-  async findAll(
+  list(
     @CurrentUser() user: UserContext,
-    @Query('skip') skip?: number,
-    @Query('take') take?: number,
-    @Query('status') status?: string,
+    @Query('scope') scope?: 'active' | 'history' | 'all',
   ) {
-    return this.bookingsService.findAll({
-      skip,
-      take,
-      userId: user.userId,
-      status: status as any,
-    });
+    return this.bookingsService.listForUser(
+      { id: user.id, role: user.role },
+      scope ?? 'all',
+    );
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Get booking details' })
-  @ApiResponse({ status: 200, description: 'Booking details' })
-  @ApiResponse({ status: 404, description: 'Booking not found' })
-  async findById(@Param('id') id: string) {
-    return this.bookingsService.findById(id);
-  }
-
-  @Patch(':id')
-  @ApiOperation({ summary: 'Update booking' })
-  @ApiBody({ type: UpdateBookingDto })
-  @ApiResponse({ status: 200, description: 'Booking updated' })
-  async update(
-    @Param('id') id: string,
-    @Body() updateData: UpdateBookingDto,
-  ) {
-    return this.bookingsService.update(id, updateData);
-  }
-
-  @Patch(':id/status')
-  @ApiOperation({ summary: 'Update booking status' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        status: {
-          type: 'string',
-          enum: ['PENDING', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
-          description: 'New booking status',
-        },
-      },
-      required: ['status'],
-    },
+  @Get(':id/active-snapshot')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get live snapshot of an active booking' })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  @ApiResponse({
+    status: 200,
+    description: 'Active booking snapshot with assignment, location, chat',
   })
-  @ApiResponse({ status: 200, description: 'Status updated' })
-  async updateStatus(
-    @Param('id') id: string,
-    @Body('status') status: string,
+  activeSnapshot(
+    @CurrentUser() user: UserContext,
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.bookingsService.updateStatus(id, status as any);
+    return this.bookingsService.activeSnapshot(
+      { id: user.id, role: user.role },
+      id,
+    );
   }
 
-  @Post(':id/assign-guards')
-  @ApiOperation({ summary: 'Assign guards to booking' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        guardIds: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Array of guard IDs to assign',
-        },
-      },
-      required: ['guardIds'],
-    },
+  @Post(':id/transition')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Transition booking to a new status' })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  @ApiBody({ type: TransitionBookingDto })
+  @ApiResponse({ status: 200, description: 'Booking status updated' })
+  @ApiResponse({
+    status: 409,
+    description: 'Transition not allowed from current state',
   })
-  @ApiResponse({ status: 200, description: 'Guards assigned' })
-  async assignGuards(
-    @Param('id') id: string,
-    @Body('guardIds') guardIds: string[],
+  transition(
+    @CurrentUser() user: UserContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: TransitionBookingDto,
   ) {
-    return this.bookingsService.assignGuards(id, guardIds);
+    return this.bookingsService.transition(
+      { id: user.id, role: user.role },
+      id,
+      dto.to,
+    );
+  }
+
+  @Post(':id/cancel-fee-preview')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Preview cancellation fee before cancelling' })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  @ApiResponse({ status: 200, description: 'Cancellation fee details' })
+  cancelFeePreview(
+    @CurrentUser() user: UserContext,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.bookingsService.cancelFeePreview(
+      { id: user.id, role: user.role },
+      id,
+    );
+  }
+
+  @Post(':id/extend')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Request to extend an active booking' })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  @ApiBody({ type: ExtendBookingDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Extension requested, pending guard approval',
+  })
+  extend(
+    @CurrentUser() user: UserContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ExtendBookingDto,
+  ) {
+    return this.bookingsService.extend(
+      { id: user.id, role: user.role },
+      id,
+      dto,
+    );
+  }
+
+  @Post(':id/extend/respond')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Respond to a pending extension request (guard)' })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  @ApiBody({ type: RespondExtensionDto })
+  @ApiResponse({ status: 200, description: 'Extension response recorded' })
+  respondToExtension(
+    @CurrentUser() user: UserContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RespondExtensionDto,
+  ) {
+    return this.bookingsService.respondToExtension(
+      { id: user.id, role: user.role },
+      id,
+      dto,
+    );
+  }
+
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.PLATFORM_ADMIN)
+  @Post(':id/assign-vehicle')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Assign a vehicle to a booking (admin only)' })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  @ApiBody({ type: AssignVehicleDto })
+  @ApiResponse({ status: 200, description: 'Vehicle assigned' })
+  assignVehicle(
+    @CurrentUser() user: UserContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AssignVehicleDto,
+  ) {
+    return this.bookingsService.assignVehicle(
+      { id: user.id, role: user.role },
+      id,
+      dto,
+    );
   }
 }

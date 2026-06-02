@@ -1,28 +1,21 @@
 import { Module } from '@nestjs/common';
-import { PassportModule } from '@nestjs/passport';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { SupabaseJwtStrategy } from '../../common/guards/supabase-jwt.strategy';
-import { UsersModule } from '../users/users.module';
 
 @Module({
   imports: [
-    PassportModule.register({ defaultStrategy: 'supabase-jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
-      useFactory: async (configService: ConfigService) => ({
-        secret: configService.get<string>('SUPABASE_JWT_SECRET'),
-        signOptions: { expiresIn: '1h' },
-      }),
       inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.get<string>('SUPABASE_JWT_SECRET') || 'dev-secret',
+        signOptions: { algorithm: 'HS256', expiresIn: '12h' },
+      }),
     }),
-    ConfigModule,
-    UsersModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, SupabaseJwtStrategy],
-  exports: [AuthService, PassportModule],
+  providers: [AuthService],
 })
 export class AuthModule {}

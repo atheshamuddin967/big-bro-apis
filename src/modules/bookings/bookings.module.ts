@@ -1,13 +1,21 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { PrismaModule } from '../../common/prisma/prisma.module';
+import { RealtimeModule } from '../../common/realtime/realtime.module';
+import { DispatchModule } from '../dispatch/dispatch.module';
+import { PaymentsModule } from '../payments/payments.module';
+import { PricingModule } from '../pricing/pricing.module';
 import { BookingsController } from './bookings.controller';
 import { BookingsService } from './bookings.service';
-import { PrismaService } from '../users/prisma.service';
 
 @Module({
-  imports: [ConfigModule],
+  imports: [
+    PricingModule,
+    PrismaModule,
+    RealtimeModule,
+    PaymentsModule,
+    DispatchModule,
+  ],
   controllers: [BookingsController],
-  providers: [BookingsService, PrismaService],
-  exports: [BookingsService],
+  providers: [BookingsService],
 })
 export class BookingsModule {}

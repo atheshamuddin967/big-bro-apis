@@ -1,29 +1,22 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString } from 'class-validator';
+import { IsString, Length, Matches } from 'class-validator';
 
-export class LoginDto {
+export class RequestOtpDto {
   @ApiProperty({
-    description: 'Supabase authentication token',
-    example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+    description: 'Phone number in international format',
+    example: '+966512345678',
   })
   @IsString()
-  token: string;
+  phone!: string;
 }
 
-export class RefreshTokenDto {
+export class VerifyOtpDto extends RequestOtpDto {
   @ApiProperty({
-    description: 'Refresh token to get new access token',
-    example: 'eyJhbGciOiJSUzI1NiIsImtpZCI6Ij...',
+    description: '6-digit OTP code sent via SMS',
+    example: '483921',
   })
   @IsString()
-  refreshToken: string;
-}
-
-export class LogoutDto {
-  @ApiProperty({
-    description: 'Device token for push notifications',
-    example: 'device_token_123',
-  })
-  @IsString()
-  token: string;
+  @Length(6, 6)
+  @Matches(/^\d{6}$/)
+  code!: string;
 }
