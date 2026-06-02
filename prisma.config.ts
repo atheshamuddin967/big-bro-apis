@@ -7,9 +7,10 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
+    seed: 'ts-node ./prisma/seed.ts',
   },
   datasource: {
     // use direct url for migrations
-    url: env('DATABASE_URL'),
+    url: env('DIRECT_URL'),
   },
 });

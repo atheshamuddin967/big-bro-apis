@@ -1,61 +1,65 @@
-import { Controller, Get, Post, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
-  ApiBearerAuth,
+  ApiParam,
+  ApiBody,
   ApiResponse,
-  ApiQuery,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
-import { NotificationsService } from './notifications.service';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { UserContext } from '../../common/interfaces/user-context.interface';
+import { PushTokenDto } from './dto/push-token.dto';
+import { NotificationsService } from './notifications.service';
 
 @ApiTags('notifications')
-@Controller('v1/notifications')
-@UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
+@Controller('v1/notifications')
 export class NotificationsController {
-  constructor(private readonly notificationsService: NotificationsService) {}
+  constructor(private readonly notifications: NotificationsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List notifications' })
-  @ApiQuery({ name: 'skip', required: false, type: Number })
-  @ApiQuery({ name: 'take', required: false, type: Number })
-  @ApiQuery({ name: 'isRead', required: false, type: Boolean })
+  @ApiOperation({ summary: 'List notifications for current user' })
   @ApiResponse({ status: 200, description: 'List of notifications' })
-  async findAll(
+  list(@CurrentUser() user: UserContext) {
+    return this.notifications.list(user.id);
+  }
+
+  @Post('push-token')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Register push notification token' })
+  @ApiBody({ type: PushTokenDto })
+  @ApiResponse({ status: 200, description: 'Push token registered' })
+  registerPushToken(
     @CurrentUser() user: UserContext,
-    @Query('skip') skip?: number,
-    @Query('take') take?: number,
-    @Query('isRead') isRead?: boolean,
+    @Body() dto: PushTokenDto,
   ) {
-    return this.notificationsService.findAll(user.userId, {
-      skip,
-      take,
-      isRead,
-    });
+    return this.notifications.registerPushToken(user.id, dto.token);
   }
 
-  @Post(':id/read')
-  @ApiOperation({ summary: 'Mark as read' })
-  @ApiResponse({ status: 200, description: 'Notification marked as read' })
-  async markAsRead(@Param('id') id: string) {
-    return this.notificationsService.markAsRead(id);
+  @Delete('push-token')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Remove push notification token' })
+  @ApiBody({ type: PushTokenDto })
+  @ApiResponse({ status: 200, description: 'Push token removed' })
+  removePushToken(@CurrentUser() user: UserContext, @Body() dto: PushTokenDto) {
+    return this.notifications.removePushToken(user.id, dto.token);
   }
 
-  @Post('read-all')
-  @ApiOperation({ summary: 'Mark all as read' })
-  @ApiResponse({ status: 200, description: 'All notifications marked as read' })
-  async markAllAsRead(@CurrentUser() user: UserContext) {
-    return this.notificationsService.markAllAsRead(user.userId);
-  }
-
-  @Get('unread-count')
-  @ApiOperation({ summary: 'Get unread count' })
-  @ApiResponse({ status: 200, description: 'Unread count' })
-  async getUnreadCount(@CurrentUser() user: UserContext) {
-    const count = await this.notificationsService.getUnreadCount(user.userId);
-    return { count };
+  @Patch(':id/read')
+  @ApiOperation({ summary: 'Mark a notification as read' })
+  @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+  @ApiResponse({ status: 200, description: 'Notification marked read' })
+  markRead(@CurrentUser() user: UserContext, @Param('id') id: string) {
+    return this.notifications.markRead(user.id, id);
   }
 }

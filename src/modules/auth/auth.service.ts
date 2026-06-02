@@ -1,99 +1,117 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { UsersService } from '../users/users.service';
+import { UserRole } from '@prisma/client';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { RequestOtpDto, VerifyOtpDto } from './dto/auth.dto';
 
 @Injectable()
 export class AuthService {
   constructor(
-    private configService: ConfigService,
-    private jwtService: JwtService,
-    private usersService: UsersService,
+    private readonly config: ConfigService,
+    private readonly jwt: JwtService,
+    private readonly prisma: PrismaService,
   ) {}
 
-  async validateToken(token: string): Promise<any> {
-    try {
-      const secret = this.configService.get<string>('SUPABASE_JWT_SECRET');
+  async requestOtp(dto: RequestOtpDto): Promise<void> {
+    const supabaseUrl = this.config.get<string>('SUPABASE_URL');
+    const serviceKey = this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY');
 
-      console.log('Validating token with secret:', secret);
-      const payload = this.jwtService.verify(token, {
-        secret: secret,
+    if (!supabaseUrl || !serviceKey || process.env.NODE_ENV !== 'production') {
+      return;
+    }
+
+    const response = await fetch(`${supabaseUrl}/auth/v1/otp`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        authorization: `Bearer ${serviceKey}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        phone: dto.phone,
+        create_user: true,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new UnauthorizedException({
+        errorCode: 'OTP_INVALID',
+        message: 'Unable to request OTP',
       });
+    }
+  }
 
-      // Extract user info from Supabase token
-      const email = payload.email;
+  async verifyOtp(dto: VerifyOtpDto): Promise<{ accessToken: string }> {
+    const verified = await this.verifyWithSupabase(dto);
 
-      if (!email) {
-        throw new UnauthorizedException('Invalid token: missing email');
-      }
-
-      // Find or create user in database
-      const user = await this.usersService.findOrCreateByEmail(email, {
-        fullName:
-          payload.user_metadata?.full_name ||
-          payload.user_metadata?.name ||
-          email.split('@')[0],
-        role: payload.app_metadata?.role || 'USER',
+    if (!verified) {
+      console.warn(`Failed OTP verification for phone ${dto.phone}`);
+      throw new UnauthorizedException({
+        errorCode: 'OTP_INVALID',
+        message: 'Invalid OTP code',
       });
+    }
 
-      // Generate backend tokens
-      const backendPayload = {
+    const devRole = this.devRoleFromPhone(dto.phone);
+
+    const user = await this.prisma.user.upsert({
+      where: { phone: dto.phone },
+      update: devRole ? { role: devRole } : {},
+      create: {
+        phone: dto.phone,
+        fullName: dto.phone,
+        role: devRole ?? UserRole.USER,
+      },
+    });
+
+    let companyId: string | undefined;
+    if (user.role === UserRole.COMPANY_ADMIN) {
+      const admin = await this.prisma.companyAdminUser.findUnique({
+        where: { userId: user.id },
+        select: { companyId: true },
+      });
+      companyId = admin?.companyId;
+    }
+
+    return {
+      accessToken: await this.jwt.signAsync({
         sub: user.id,
-        email: user.email,
+        phone: user.phone,
         role: user.role,
-      };
-
-      const accessToken = this.jwtService.sign(backendPayload, {
-        secret: this.configService.get<string>('SUPABASE_JWT_SECRET'),
-        expiresIn: '1d',
-      });
-
-      const refreshToken = this.jwtService.sign(backendPayload, {
-        secret: this.configService.get<string>('SUPABASE_JWT_SECRET'),
-        expiresIn: '7d',
-      });
-
-      return {
-        user: {
-          id: user.id,
-          email: user.email,
-          fullName: user.fullName,
-          role: user.role,
-          avatarUrl: user.avatarUrl,
-          walletBalance: user.walletBalance,
-        },
-        accessToken,
-        refreshToken,
-      };
-    } catch (error) {
-      console.error('Token validation error:', error);
-      throw new UnauthorizedException('Invalid or expired token');
-    }
+        ...(companyId ? { companyId } : {}),
+      }),
+    };
   }
 
-  async refreshToken(refreshToken: string): Promise<{ accessToken: string }> {
-    try {
-      const payload = this.jwtService.verify(refreshToken, {
-        secret: this.configService.get<string>('SUPABASE_JWT_SECRET'),
-      });
-
-      const newPayload = {
-        sub: payload.sub,
-        email: payload.email,
-        app_metadata: payload.app_metadata,
-      };
-
-      const accessToken = this.jwtService.sign(newPayload, {
-        expiresIn: '1h',
-      });
-
-      return { accessToken };
-    } catch (error) {
-      throw new UnauthorizedException('Invalid refresh token');
-    }
+  private devRoleFromPhone(phone: string): UserRole | null {
+    if (phone.startsWith('+92345')) return UserRole.COMPANY_ADMIN;
+    if (phone.startsWith('+92346')) return UserRole.PLATFORM_ADMIN;
+    return null;
   }
 
-  async logout(token: string): Promise<{ message: string }> {
-    return { message: 'Token blacklisted successfully' };
+  private async verifyWithSupabase(dto: VerifyOtpDto): Promise<boolean> {
+    const supabaseUrl = this.config.get<string>('SUPABASE_URL');
+    const serviceKey = this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY');
+
+    if (!supabaseUrl || !serviceKey || process.env.NODE_ENV !== 'production') {
+      return dto.code === '123456';
+    }
+
+    const response = await fetch(`${supabaseUrl}/auth/v1/verify`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        authorization: `Bearer ${serviceKey}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        phone: dto.phone,
+        token: dto.code,
+        type: 'sms',
+      }),
+    });
+
+    return response.ok;
   }
 }

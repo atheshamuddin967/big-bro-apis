@@ -2,6 +2,31 @@
 
 This schema defines the data models for the BigBros security/escort application, updated to include all identified screens and features from the Figma design.
 
+## Current E4 Pricing Indexes
+
+The active Prisma schema in `api/prisma/schema.prisma` includes `CompanyPricing @@index([tierCode, vehicleCategoryCode])`. E4.3 uses that composite index for the marketplace-average lookup:
+
+```sql
+AVG(hourlyRateMinor)
+FROM CompanyPricing
+WHERE tierCode = $1
+  AND vehicleCategoryCode = $2
+  AND company has at least one CompanyBranch(regionCode = $3)
+```
+
+When no rows match the region-scoped marketplace query, pricing falls back to `GuardTier.baseHourlyRateMinor + VehicleCategory.baseHourlyRateMinor`.
+
+## Current E5 Dispatch Indexes
+
+The active Prisma schema in `api/prisma/schema.prisma` includes dispatch-supporting indexes:
+
+- `Guard @@index([branchId, isOnline, tierCode])`
+- `Guard @@index([companyId, status])`
+- GiST geography indexes from the E1 PostGIS migration on guard/vehicle `location`
+- `Vehicle @@index([companyId, categoryCode, isAvailable])`
+
+E5.2 uses these indexes for the eligible-guards query: PostGIS radius prefilter, `isOnline=true`, `status=VERIFIED`, matching `tierCode`, enough same-company qualifying guards for `guardCount`, and at least one matching available vehicle.
+
 ```prisma
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema

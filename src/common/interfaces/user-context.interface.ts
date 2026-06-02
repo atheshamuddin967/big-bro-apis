@@ -1,6 +1,9 @@
+import { UserRole } from '@prisma/client';
+
 export interface UserContext {
   userId: string;
-  email: string;
+  id: string;
+  phone: string;
   supabaseUid: string;
-  roles: string[];
+  role: UserRole;
 }

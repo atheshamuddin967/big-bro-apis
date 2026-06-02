@@ -1,78 +1,70 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Patch,
-  Param,
-  Body,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
-  ApiBearerAuth,
-  ApiResponse,
+  ApiParam,
   ApiQuery,
   ApiBody,
+  ApiResponse,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
-import { ChatService } from './chat.service';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { UserContext } from '../../common/interfaces/user-context.interface';
-import { SendMessageDto } from './dto/chat.dto';
+import { ChatService } from './chat.service';
+import { SendMessageDto } from './dto/send-message.dto';
 
 @ApiTags('chat')
-@Controller('v1/chat/messages')
-@UseGuards(JwtAuthGuard)
-@ApiBearerAuth()
+@Controller('v1/chat')
 export class ChatController {
-  constructor(private readonly chatService: ChatService) {}
+  constructor(private readonly chat: ChatService) {}
 
-  @Get()
-  @ApiOperation({ summary: 'Get messages (filtered)' })
-  @ApiQuery({ name: 'bookingId', required: false, type: String })
-  @ApiQuery({ name: 'senderId', required: false, type: String })
-  @ApiQuery({ name: 'receiverId', required: false, type: String })
-  @ApiQuery({ name: 'skip', required: false, type: Number })
-  @ApiQuery({ name: 'take', required: false, type: Number })
-  @ApiResponse({ status: 200, description: 'List of messages' })
-  async getMessages(
+  @Get('bookings/:bookingId/messages')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get paginated chat messages for a booking' })
+  @ApiParam({ name: 'bookingId', type: 'string', format: 'uuid' })
+  @ApiQuery({
+    name: 'before',
+    required: false,
+    description: 'Cursor - message ID to fetch messages before',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Max messages to return (default 30)',
+    type: Number,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated messages with hasMore flag',
+  })
+  history(
     @CurrentUser() user: UserContext,
-    @Query('bookingId') bookingId?: string,
-    @Query('senderId') senderId?: string,
-    @Query('receiverId') receiverId?: string,
-    @Query('skip') skip?: number,
-    @Query('take') take?: number,
+    @Param('bookingId') bookingId: string,
+    @Query('before') before?: string,
+    @Query('limit') limit?: string,
+    @Query('take') take?: string,
   ) {
-    return this.chatService.getMessages({
-      userId: user.userId,
-      bookingId,
-      senderId,
-      receiverId,
-      skip,
-      take,
+    return this.chat.history({ id: user.id, role: user.role }, bookingId, {
+      before,
+      limit: Number(limit ?? take) || 30,
     });
   }
 
-  @Post()
-  @ApiOperation({ summary: 'Send message' })
+  @Post('bookings/:bookingId/messages')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Send a chat message in a booking' })
+  @ApiParam({ name: 'bookingId', type: 'string', format: 'uuid' })
   @ApiBody({ type: SendMessageDto })
-  @ApiResponse({ status: 201, description: 'Message sent' })
-  async sendMessage(
+  @ApiResponse({ status: 201, description: 'Message sent via realtime' })
+  send(
     @CurrentUser() user: UserContext,
-    @Body() sendMessageDto: SendMessageDto,
+    @Param('bookingId') bookingId: string,
+    @Body() dto: SendMessageDto,
   ) {
-    return this.chatService.sendMessage({
-      ...sendMessageDto,
-      senderId: user.userId,
-    });
-  }
-
-  @Patch(':id/read')
-  @ApiOperation({ summary: 'Mark message as read' })
-  @ApiResponse({ status: 200, description: 'Message marked as read' })
-  async markAsRead(@Param('id') id: string) {
-    return this.chatService.markAsRead(id);
+    return this.chat.send(
+      { id: user.id, role: user.role },
+      bookingId,
+      dto.content,
+    );
   }
 }
